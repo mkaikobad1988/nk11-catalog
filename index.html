@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Købmand NK 11 - Product Catalog & Ordering</title>
+  <!-- CSV Parser -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <!-- EmailJS Integration -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+  <style>
+    :root {
+      --primary-color: #166534;
+      --primary-hover: #15803d;
+      --bg-color: #f8fafc;
+      --card-bg: #ffffff;
+      --text-dark: #0f172a;
+      --text-muted: #64748b;
+      --sale-color: #dc2626;
+      --badge-open: #16a34a;
+      --badge-closed: #dc2626;
+      --soldout-color: #64748b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-dark);
+      line-height: 1.5;
+      padding-bottom: 80px;
+    }
+
+    /* Header */
+    .store-header {
+      background-color: #ffffff;
+      border-bottom: 2px solid #e2e8f0;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+      margin-bottom: 25px;
+    }
+
+    .header-main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .brand-section h1 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--primary-color);
+      margin-bottom: 4px;
+    }
+
+    .brand-sub {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 12px;
+      color: white;
+    }
+    .status-badge.open { background-color: var(--badge-open); }
+    .status-badge.closed { background-color: var(--badge-closed); }
+
+    .rating-badge {
+      color: #d97706;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .store-info {
+      display: flex;
+      gap: 15px;
+      font-size: 0.88rem;
+      flex-wrap: wrap;
+    }
+
+    .info-box {
+      background: #f1f5f9;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .info-box strong {
+      display: block;
+      color: var(--primary-color);
+      margin-bottom: 2px;
+    }
+
+    .file-input-bar {
+      background-color: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      padding: 8px 20px;
+      font-size: 0.85rem;
+    }
+
+    .file-input-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Controls */
+    .controls-row {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      margin-bottom: 25px;
+    }
+
+    .search-filter-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 200px;
+      padding: 10px 18px;
+      font-size: 1rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 25px;
+      outline: none;
+    }
+
+    .select-input, .toggle-btn {
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 20px;
+      background: white;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .toggle-btn.active {
+      background-color: var(--sale-color);
+      color: white;
+      border-color: var(--sale-color);
+    }
+
+    .category-nav {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .category-btn {
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: var(--text-dark);
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .category-btn.active {
+      background-color: var(--primary-color);
+      color: white;
+      border-color: var(--primary-color);
+    }
+
+    /* Grid */
+    .category-section { margin-bottom: 40px; }
+    .category-heading {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .category-heading::after { content: ''; flex: 1; height: 2px; background-color: #e2e8f0; }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 20px;
+    }
+
+    .product-card {
+      background-color: var(--card-bg);
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      overflow: hidden;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.2s ease;
+      position: relative;
+    }
+    .product-card:hover { transform: translateY(-3px); }
+
+    /* Sold Out Styling */
+    .product-card.sold-out {
+      opacity: 0.65;
+      background-color: #f1f5f9;
+    }
+
+    .stock-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 12px;
+      text-transform: uppercase;
+      z-index: 5;
+    }
+    .stock-badge.available { background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .stock-badge.soldout { background-color: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+
+    .image-container {
+      width: 100%;
+      height: 170px;
+      background-color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid #f1f5f9;
+      position: relative;
+    }
+
+    .product-image { width: 100%; height: 100%; object-fit: cover; }
+    .no-image { color: #94a3b8; font-size: 0.85rem; }
+
+    .card-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .product-name { font-size: 0.98rem; font-weight: 600; }
+
+    .price-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .regular-price { font-size: 1.05rem; font-weight: 700; }
+    .regular-price.struck { text-decoration: line-through; color: var(--text-muted); font-size: 0.85rem; }
+    .discount-price { font-size: 1.15rem; font-weight: 700; color: var(--sale-color); }
+    .sale-badge {
+      background-color: #fef2f2; color: var(--sale-color); border: 1px solid #fecaca;
+      font-size: 0.7rem; font-weight: 700; padding: 2px 6px; border-radius: 10px; text-transform: uppercase;
+    }
+
+    .add-to-cart-btn {
+      width: 100%;
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      padding: 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .add-to-cart-btn:hover { background-color: var(--primary-hover); }
+
+    .add-to-cart-btn:disabled {
+      background-color: #cbd5e1;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    /* Floating Cart Button */
+    .cart-float-btn {
+      position: fixed;
+      bottom: 25px;
+      right: 25px;
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      padding: 14px 22px;
+      border-radius: 30px;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 1000;
+    }
+    .cart-count-badge {
+      background-color: var(--sale-color);
+      color: white;
+      border-radius: 50%;
+      padding: 2px 8px;
+      font-size: 0.85rem;
+    }
+
+    /* Modal / Cart Window */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 2000;
+      padding: 20px;
+    }
+    .modal-content {
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      max-width: 550px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+    }
+    .close-modal { font-size: 1.5rem; cursor: pointer; border: none; background: none; }
+
+    /* Quantity Controls in Cart */
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .qty-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .qty-btn {
+      background: #e2e8f0;
+      border: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+    .qty-btn:hover { background: #cbd5e1; }
+
+    /* VAT & Price Summary Section */
+    .price-summary-box {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 15px;
+      margin: 20px 0;
+    }
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.95rem;
+      color: var(--text-dark);
+      margin-bottom: 6px;
+    }
+    .summary-line.total {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--primary-color);
+      border-top: 2px solid #cbd5e1;
+      padding-top: 8px;
+      margin-top: 8px;
+      margin-bottom: 0;
+    }
+
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .form-group input, .form-group select {
+      width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .notice-box {
+      background-color: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      margin-top: 6px;
+      margin-bottom: 12px;
+    }
+
+    /* Alcohol Disclaimer Box */
+    .alcohol-disclaimer-box {
+      background-color: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #9a3412;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      margin: 15px 0;
+      display: none; /* Shown only when alcohol is in cart */
+    }
+
+    .alcohol-checkbox-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      color: #7c2d12;
+      margin-top: 8px;
+    }
+
+    .website-field { display: none !important; }
+
+    .submit-order-btn {
+      width: 100%; background-color: var(--primary-color); color: white;
+      padding: 12px; border: none; border-radius: 6px; font-weight: 700; font-size: 1rem; cursor: pointer;
+    }
+
+    footer {
+      background-color: #ffffff;
+      border-top: 1px solid #e2e8f0;
+      margin-top: 50px;
+      padding: 30px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+    .footer-content { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; align-items: center; }
+    .payment-icons { display: flex; gap: 10px; font-weight: 600; font-size: 0.85rem; color: var(--text-dark); }
+    .payment-badge { background: #f1f5f9; padding: 4px 10px; border-radius: 6px; border: 1px solid #cbd5e1; }
+
+    .empty-state { text-align: center; padding: 50px 20px; background: #ffffff; border-radius: 12px; border: 1px dashed #cbd5e1; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+  <!-- Store Header -->
+  <header class="store-header">
+    <div class="header-main">
+      <div class="brand-section">
+        <h1>Købmand NK 11</h1>
+        <div class="brand-sub">
+          <span>Din lokale dagligvarebutik</span>
+          <span id="openStatusBadge" class="status-badge">Checking...</span>
+          <span class="rating-badge">★ 4.2 (49 anmeldelser)</span>
+        </div>
+      </div>
+
+      <div class="store-info">
+        <div class="info-box">
+          <strong>Adresse</strong>
+          <a href="https://maps.google.com/?q=Folehaven+70+2500+København" target="_blank" style="color:inherit; text-decoration:none;">Folehaven 70, 2500 København ↗</a>
+        </div>
+        <div class="info-box">
+          <strong>Telefon</strong>
+          +45 50 11 26 16
+        </div>
+        <div class="info-box">
+          <strong>Åbningstider</strong>
+          Alle dage: 11:00 – 23:00
+        </div>
+      </div>
+    </div>
+
+    <div class="file-input-bar">
+      <div class="file-input-container">
+        <label for="csvFileInput"><strong>Indlæs CSV:</strong></label>
+        <input type="file" id="csvFileInput" accept=".csv" />
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="controls-row">
+      <div class="search-filter-bar">
+        <input type="text" id="searchInput" class="search-input" placeholder="Søg efter produkter..." />
+        <button id="saleToggleBtn" class="toggle-btn" onclick="toggleSaleFilter()">Kun Tilbud 🏷️</button>
+        <select id="sortSelect" class="select-input" onchange="filterAndRender()">
+          <option value="default">Sortering: Standard</option>
+          <option value="price-low">Pris: Lav til Høj</option>
+          <option value="price-high">Pris: Høj til Lav</option>
+          <option value="name">Navn: A-Å</option>
+        </select>
+      </div>
+
+      <div id="categoryNav" class="category-nav" style="display:none;"></div>
+    </div>
+
+    <div id="catalog">
+      <div class="empty-state">
+        <h3>Intet katalog indlæst</h3>
+        <p>Vælg venligst din <strong>products.csv</strong> fil i toppen for at vise produkterne.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Cart Button -->
+  <button class="cart-float-btn" onclick="openCartModal()">
+    🛒 Kurv <span id="cartCountBadge" class="cart-count-badge">0</span>
+  </button>
+
+  <!-- Cart Modal -->
+  <div id="cartModal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Din Indkøbskurv (Click & Collect)</h2>
+        <button class="close-modal" onclick="closeCartModal()">&times;</button>
+      </div>
+
+      <div id="cartItemsList"></div>
+
+      <!-- Plastic Bag Option -->
+      <div class="form-group" style="margin-top:15px;">
+        <label>Bærepose til din bestilling</label>
+        <select id="bagOptionSelect" class="select-input" style="border-radius:6px;" onchange="updateCartUI()">
+          <option value="0">Jeg medbringer egen pose (0,00 kr.)</option>
+          <option value="2" selected>Ja tak, pak i plastikpose (+2,00 kr.)</option>
+        </select>
+        <div id="bagNotice" class="notice-box">
+          ℹ️ <strong>Bemærk:</strong> Ved valg af bærepose lægges 2,00 kr. til ordren for 1 pose. Hvis dine varer fylder mere end 1 pose, opkræves der 2,00 kr. pr. ekstra pose i butikken ved afhentning.
+        </div>
+      </div>
+
+      <!-- VAT & Price Summary -->
+      <div class="price-summary-box">
+        <div class="summary-line">
+          <span>Pris ekskl. moms:</span>
+          <span id="subtotalExclMoms">0,00 kr.</span>
+        </div>
+        <div class="summary-line">
+          <span>Moms (25%):</span>
+          <span id="momsAmount">0,00 kr.</span>
+        </div>
+        <div class="summary-line total">
+          <span>Total inkl. moms:</span>
+          <span id="grandTotalInclMoms">0,00 kr.</span>
+        </div>
+      </div>
+
+      <!-- Dynamic Alcohol Disclaimer Box -->
+      <div id="alcoholDisclaimer" class="alcohol-disclaimer-box">
+        <strong>⚠️ Aldersbegrænsning (Alkohol & Øl):</strong>
+        <p style="margin-top:4px; margin-bottom:8px;">
+          Din kurv indeholder alkoholholdige drikkevarer. Ved afhentning i butikken tjekker personalet gyldigt billed-ID for at verificere, at du er fyldt 18 år. Hvis du er umyndig/minderårig, forbeholder butikken sig retten til at fjerne disse varer fra din bestilling.
+        </p>
+        <label class="alcohol-checkbox-label">
+          <input type="checkbox" id="alcoholVerifyCheck" style="width:auto;" />
+          <span>Jeg bekræfter, at jeg er fyldt 18 år og har gyldigt ID med ved afhentning. *</span>
+        </label>
+      </div>
+
+      <form id="orderForm" onsubmit="handleOrderSubmit(event)">
+        <h3>Dine Oplysninger</h3>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Du betaler ved afhentning i butikken.</p>
+        
+        <div class="form-group website-field">
+          <label>Leave this empty</label>
+          <input type="text" id="botTrapField" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label>Fulde Navn *</label>
+          <input type="text" id="custName" required placeholder="F.eks. Peter Jensen" />
+        </div>
+        <div class="form-group">
+          <label>Telefonnummer *</label>
+          <input type="tel" id="custPhone" required placeholder="+45 12 34 56 78" />
+        </div>
+        <div class="form-group">
+          <label>E-mail *</label>
+          <input type="email" id="custEmail" required placeholder="din@email.dk" />
+        </div>
+
+        <!-- Preferred Pickup Time (Calendar + Timeslot) -->
+        <div class="form-group">
+          <label><strong>Ønsket afhentningstidspunkt *</strong></label>
+          <div class="form-row-2">
+            <div>
+              <label style="font-weight:normal; font-size:0.75rem;">Vælg dato (tidligst i morgen):</label>
+              <input type="date" id="pickupDate" required />
+            </div>
+            <div>
+              <label style="font-weight:normal; font-size:0.75rem;">Vælg tidsinterval:</label>
+              <select id="pickupTimeSlot" required>
+                <option value="">-- Vælg tid --</option>
+                <option value="kl. 13:00 - 15:00">kl. 13:00 - 15:00</option>
+                <option value="kl. 15:00 - 17:00">kl. 15:00 - 17:00</option>
+                <option value="kl. 17:00 - 20:00">kl. 17:00 - 20:00</option>
+                <option value="kl. 20:00 - 23:00">kl. 20:00 - 23:00</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="submit-order-btn">Afgiv Bestilling</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-content">
+      <div><strong>Købmand NK 11</strong> — Folehaven 70, 2500 København | CVR: 12345678</div>
+      <div class="payment-icons">
+        <span>Betaling i butikken:</span>
+        <span class="payment-badge">MobilePay</span>
+        <span class="payment-badge">Dankort / Visa</span>
+        <span class="payment-badge">Kontant</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    let globalProductsData = [];
+    
+    // Load saved cart from sessionStorage on load (persists through refresh, clears on tab/browser close)
+    let cart = JSON.parse(sessionStorage.getItem('nk11_cart')) || [];
+    
+    let currentCategoryFilter = 'ALL';
+    let currentSearchTerm = '';
+    let showOnlySale = false;
+    let lastOrderTime = 0;
+
+    (function(){
+      // emailjs.init("YOUR_PUBLIC_KEY");
+    })();
+
+    function formatDKK(amount) {
+      if (isNaN(amount)) return '0,00 kr.';
+      return amount.toFixed(2).replace('.', ',') + ' kr.';
+    }
+
+    function checkOpenStatus() {
+      const now = new Date();
+      const hours = now.getHours();
+      const badge = document.getElementById('openStatusBadge');
+      if (hours >= 11 && hours < 23) {
+        badge.innerText = "ÅBEN NU";
+        badge.className = "status-badge open";
+      } else {
+        badge.innerText = "LUKKET NU";
+        badge.className = "status-badge closed";
+      }
+    }
+    checkOpenStatus();
+
+    function setupDatePicker() {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      
+      const yyyy = tomorrow.getFullYear();
+      const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+      const dd = String(tomorrow.getDate()).padStart(2, '0');
+      
+      const minDateStr = `${yyyy}-${mm}-${dd}`;
+      const dateInput = document.getElementById('pickupDate');
+      dateInput.min = minDateStr;
+      dateInput.value = minDateStr;
+    }
+    setupDatePicker();
+
+    Papa.parse('products.csv', {
+      download: true, header: true, skipEmptyLines: true,
+      complete: function(results) {
+        globalProductsData = results.data;
+        buildCatalogUI(globalProductsData);
+      }
+    });
+
+    document.getElementById('csvFileInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      Papa.parse(file, {
+        header: true, skipEmptyLines: true,
+        complete: function(results) {
+          globalProductsData = results.data;
+          buildCatalogUI(globalProductsData);
+        }
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', function(e) {
+      currentSearchTerm = e.target.value.toLowerCase().trim();
+      filterAndRender();
+    });
+
+    function toggleSaleFilter() {
+      showOnlySale = !showOnlySale;
+      const btn = document.getElementById('saleToggleBtn');
+      btn.classList.toggle('active', showOnlySale);
+      filterAndRender();
+    }
+
+    function buildCatalogUI(products) {
+      if (!products || products.length === 0) return;
+      const categoriesSet = new Set();
+      products.forEach(item => {
+        const cat = item.Category ? item.Category.trim() : 'Ukategoriseret';
+        categoriesSet.add(cat);
+      });
+
+      renderCategoryMenu(Array.from(categoriesSet));
+      filterAndRender();
+    }
+
+    function renderCategoryMenu(categories) {
+      const navContainer = document.getElementById('categoryNav');
+      navContainer.style.display = 'flex';
+      navContainer.innerHTML = '';
+
+      const allBtn = document.createElement('button');
+      allBtn.className = 'category-btn active';
+      allBtn.innerText = 'Alle Produkter';
+      allBtn.onclick = function() {
+        setActiveCategoryButton(this);
+        currentCategoryFilter = 'ALL';
+        filterAndRender();
+      };
+      navContainer.appendChild(allBtn);
+
+      categories.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.className = 'category-btn';
+        btn.innerText = cat;
+        btn.onclick = function() {
+          setActiveCategoryButton(this);
+          currentCategoryFilter = cat;
+          filterAndRender();
+        };
+        navContainer.appendChild(btn);
+      });
+    }
+
+    function setActiveCategoryButton(clickedBtn) {
+      document.querySelectorAll('.category-btn').forEach(btn => btn.classList.remove('active'));
+      clickedBtn.classList.add('active');
+    }
+
+    function filterAndRender() {
+      const catalogDiv = document.getElementById('catalog');
+      catalogDiv.innerHTML = '';
+
+      let filtered = globalProductsData.filter(item => {
+        const cat = item.Category ? item.Category.trim() : 'Ukategoriseret';
+        const name = item.Name ? item.Name.toLowerCase() : '';
+        const regPrice = parseFloat(item.RegularPrice);
+        const discPrice = parseFloat(item.DiscountedPrice);
+        const hasDiscount = !isNaN(discPrice) && discPrice > 0 && discPrice < regPrice;
+
+        const matchesCat = (currentCategoryFilter === 'ALL' || cat === currentCategoryFilter);
+        const matchesSearch = name.includes(currentSearchTerm);
+        const matchesSale = showOnlySale ? hasDiscount : true;
+
+        return matchesCat && matchesSearch && matchesSale;
+      });
+
+      const sortVal = document.getElementById('sortSelect').value;
+      if (sortVal === 'price-low') {
+        filtered.sort((a,b) => (parseFloat(a.DiscountedPrice || a.RegularPrice) - parseFloat(b.DiscountedPrice || b.RegularPrice)));
+      } else if (sortVal === 'price-high') {
+        filtered.sort((a,b) => (parseFloat(b.DiscountedPrice || b.RegularPrice) - parseFloat(a.DiscountedPrice || a.RegularPrice)));
+      } else if (sortVal === 'name') {
+        filtered.sort((a,b) => (a.Name || '').localeCompare(b.Name || ''));
+      }
+
+      if (filtered.length === 0) {
+        catalogDiv.innerHTML = '<div class="empty-state"><h3>Ingen produkter fundet</h3><p>Prøv at ændre din søgning eller filtre.</p></div>';
+        return;
+      }
+
+      const grouped = {};
+      filtered.forEach(item => {
+        const cat = item.Category ? item.Category.trim() : 'Ukategoriseret';
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(item);
+      });
+
+      for (const [categoryName, items] of Object.entries(grouped)) {
+        const section = document.createElement('div');
+        section.className = 'category-section';
+
+        const title = document.createElement('h2');
+        title.className = 'category-heading';
+        title.innerText = categoryName;
+        section.appendChild(title);
+
+        const grid = document.createElement('div');
+        grid.className = 'product-grid';
+
+        items.forEach(product => {
+          const card = document.createElement('div');
+          card.className = 'product-card';
+
+          const statusRaw = (product.Status || '').trim().toLowerCase();
+          const isSoldOut = statusRaw === 'sold out' || statusRaw === 'udsolgt' || statusRaw === 'no' || statusRaw === '0';
+
+          if (isSoldOut) {
+            card.classList.add('sold-out');
+          }
+
+          const imageSrc = product.Image ? product.Image.trim() : '';
+          let imageHTML = imageSrc 
+            ? `<div class="image-container"><img class="product-image" src="${imageSrc}" alt="${product.Name}" onerror="this.parentNode.innerHTML='<span class=\\'no-image\\'>Billede mangler</span>';"></div>`
+            : `<div class="image-container"><span class="no-image">Intet billede</span></div>`;
+
+          const regPrice = parseFloat(product.RegularPrice);
+          const discPrice = parseFloat(product.DiscountedPrice);
+          const hasDiscount = !isNaN(discPrice) && discPrice > 0 && discPrice < regPrice;
+          const finalPrice = hasDiscount ? discPrice : regPrice;
+
+          let priceHTML = hasDiscount ? `
+            <div class="price-row">
+              <div>
+                <span class="regular-price struck">${formatDKK(regPrice)}</span>
+                <span class="discount-price">${formatDKK(discPrice)}</span>
+              </div>
+              <span class="sale-badge">Tilbud</span>
+            </div>` : `
+            <div class="price-row">
+              <span class="regular-price">${formatDKK(regPrice)}</span>
+            </div>`;
+
+          let stockBadgeHTML = isSoldOut 
+            ? `<span class="stock-badge soldout">Udsolgt</span>`
+            : `<span class="stock-badge available">På lager</span>`;
+
+          const categoryNameClean = (product.Category || '').trim();
+
+          let buttonHTML = isSoldOut
+            ? `<button class="add-to-cart-btn" disabled>Udsolgt</button>`
+            : `<button class="add-to-cart-btn" onclick="addToCart('${escapeQuotes(product.Name)}', ${finalPrice}, '${escapeQuotes(categoryNameClean)}')">Læg i kurv 🛒</button>`;
+
+          card.innerHTML = `
+            ${stockBadgeHTML}
+            ${imageHTML}
+            <div class="card-body">
+              <div class="product-name">${product.Name || 'Navnløst produkt'}</div>
+              ${priceHTML}
+              ${buttonHTML}
+            </div>
+          `;
+
+          grid.appendChild(card);
+        });
+
+        section.appendChild(grid);
+        catalogDiv.appendChild(section);
+      }
+    }
+
+    function escapeQuotes(str) {
+      return (str || '').replace(/'/g, "\\'");
+    }
+
+    /* Cart & Quantity Controls */
+    function addToCart(name, price, category) {
+      const existing = cart.find(item => item.name === name);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ name: name, price: price, category: category, qty: 1 });
+      }
+      updateCartUI();
+    }
+
+    function changeQty(index, delta) {
+      cart[index].qty += delta;
+      if (cart[index].qty <= 0) {
+        cart.splice(index, 1);
+      }
+      updateCartUI();
+    }
+
+    /* VAT & Total Calculation + Session Storage Persistence */
+    function updateCartUI() {
+      // Save current cart state into sessionStorage upon any modification
+      sessionStorage.setItem('nk11_cart', JSON.stringify(cart));
+
+      const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+      document.getElementById('cartCountBadge').innerText = totalQty;
+
+      const itemsList = document.getElementById('cartItemsList');
+      itemsList.innerHTML = '';
+
+      let productsTotal = 0;
+      let hasAlcoholInCart = false;
+
+      cart.forEach((item, index) => {
+        const itemTotal = item.price * item.qty;
+        productsTotal += itemTotal;
+
+        if ((item.category || '').toLowerCase().includes('alkohol') || (item.category || '').toLowerCase().includes('øl')) {
+          hasAlcoholInCart = true;
+        }
+
+        const row = document.createElement('div');
+        row.className = 'cart-item';
+        row.innerHTML = `
+          <div>
+            <strong>${item.name}</strong><br>
+            <small>${formatDKK(item.price)} pr. stk. (inkl. moms)</small>
+            <div class="qty-controls">
+              <button class="qty-btn" onclick="changeQty(${index}, -1)">-</button>
+              <span><strong>${item.qty}</strong></span>
+              <button class="qty-btn" onclick="changeQty(${index}, 1)">+</button>
+            </div>
+          </div>
+          <div>
+            <strong>${formatDKK(itemTotal)}</strong>
+          </div>
+        `;
+        itemsList.appendChild(row);
+      });
+
+      const alcoholDisclaimerBox = document.getElementById('alcoholDisclaimer');
+      if (hasAlcoholInCart) {
+        alcoholDisclaimerBox.style.display = 'block';
+      } else {
+        alcoholDisclaimerBox.style.display = 'none';
+        document.getElementById('alcoholVerifyCheck').checked = false;
+      }
+
+      const bagPrice = parseFloat(document.getElementById('bagOptionSelect').value) || 0;
+      const grandTotalInclMoms = productsTotal + bagPrice;
+
+      const moms = grandTotalInclMoms * 0.20;
+      const subtotalExclMoms = grandTotalInclMoms - moms;
+
+      document.getElementById('subtotalExclMoms').innerText = formatDKK(subtotalExclMoms);
+      document.getElementById('momsAmount').innerText = formatDKK(moms);
+      document.getElementById('grandTotalInclMoms').innerText = formatDKK(grandTotalInclMoms);
+
+      if (cart.length === 0) {
+        itemsList.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:20px;">Din kurv er tom.</p>';
+      }
+    }
+
+    // Render cart state on page initialization in case items exist in sessionStorage
+    updateCartUI();
+
+    function openCartModal() {
+      if (cart.length === 0) {
+        alert('Din kurv er tom!');
+        return;
+      }
+      document.getElementById('cartModal').style.display = 'flex';
+    }
+
+    function closeCartModal() {
+      document.getElementById('cartModal').style.display = 'none';
+    }
+
+    /* Order Submission with Order ID (#NK-YYYYMMDD-XXXX), Anti-Bot, and Reset */
+    function handleOrderSubmit(e) {
+      e.preventDefault();
+
+      const alcoholDisclaimerBox = document.getElementById('alcoholDisclaimer');
+      if (alcoholDisclaimerBox.style.display !== 'none') {
+        const verifyChecked = document.getElementById('alcoholVerifyCheck').checked;
+        if (!verifyChecked) {
+          alert('Sæt venligst et flueben for at bekræfte, at du er fyldt 18 år og vil vise gyldigt Billed-ID ved afhentning.');
+          return false;
+        }
+      }
+
+      const honeypotVal = document.getElementById('botTrapField').value;
+      if (honeypotVal !== '') {
+        console.warn('Bot detected via honeypot.');
+        return false;
+      }
+
+      const now = Date.now();
+      if (now - lastOrderTime < 30000) {
+        alert('Vent venligst et øjeblik før du afgiver endnu en bestilling.');
+        return false;
+      }
+
+      const nowObj = new Date();
+      const year = nowObj.getFullYear();
+      const month = String(nowObj.getMonth() + 1).padStart(2, '0');
+      const day = String(nowObj.getDate()).padStart(2, '0');
+      const randomCode = Math.floor(1000 + Math.random() * 9000);
+      const orderId = `#NK-${year}${month}${day}-${randomCode}`;
+
+      const name = document.getElementById('custName').value;
+      const phone = document.getElementById('custPhone').value;
+      const email = document.getElementById('custEmail').value;
+      
+      const pickupDateVal = document.getElementById('pickupDate').value;
+      const pickupTimeVal = document.getElementById('pickupTimeSlot').value;
+      const fullPickupTime = `${pickupDateVal} (${pickupTimeVal})`;
+
+      const bagOptionText = document.getElementById('bagOptionSelect').options[document.getElementById('bagOptionSelect').selectedIndex].text;
+
+      const orderSummary = cart.map(i => `${i.qty}x ${i.name} (${formatDKK(i.price * i.qty)})`).join('\n');
+      
+      const grandTotalText = document.getElementById('grandTotalInclMoms').innerText;
+      const subtotalText = document.getElementById('subtotalExclMoms').innerText;
+      const momsText = document.getElementById('momsAmount').innerText;
+
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.innerText = "Sender bestilling...";
+      submitBtn.disabled = true;
+
+      const templateParams = {
+        order_id: orderId,
+        store_email: "your_shop_email@example.com",
+        customer_name: name,
+        customer_phone: phone,
+        customer_email: email,
+        pickup_time: fullPickupTime,
+        bag_choice: bagOptionText,
+        order_details: orderSummary,
+        subtotal_excl_moms: subtotalText,
+        moms_amount: momsText,
+        total_price_incl_moms: grandTotalText
+      };
+
+      // EmailJS Send
+      /*
+      emailjs.send('YOUR_SERVICE_ID', 'YOUR_TEMPLATE_ID', templateParams)
+        .then(function() {
+          lastOrderTime = now;
+          alert(`TAK FOR DIN BESTILLING, ${name.toUpperCase()}!\n\nDIT ORDRENUMMER ER: ${orderId}\n\nAfhentning: ${fullPickupTime}\nOpgiv venligst ordrenummeret i butikken. Husk gyldigt ID hvis ordren indeholder alkohol.`);
+          cart = [];
+          sessionStorage.removeItem('nk11_cart');
+          updateCartUI();
+          closeCartModal();
+          document.getElementById('orderForm').reset();
+        }, function(error) {
+          alert('Der opstod en fejl ved afsendelse. Prøv igen eller ring til os.');
+          console.error('EmailJS error:', error);
+        })
+        .finally(function() {
+          submitBtn.innerText = "Afgiv Bestilling";
+          submitBtn.disabled = false;
+        });
+      */
+
+      // Test / Demo execution
+      setTimeout(() => {
+        lastOrderTime = now;
+        alert(`TAK FOR DIN BESTILLING, ${name.toUpperCase()}!\n\nDIT ORDRENUMMER ER: ${orderId}\n\nØnsket Afhentning: ${fullPickupTime}\nVis venligst ordrenummeret ved afhentning i butikken. Vis venligst ID ved køb af alkohol.`);
+        cart = [];
+        sessionStorage.removeItem('nk11_cart');
+        updateCartUI();
+        closeCartModal();
+        document.getElementById('orderForm').reset();
+        submitBtn.innerText = "Afgiv Bestilling";
+        submitBtn.disabled = false;
+      }, 1000);
+    }
+  </script>
+</body>
+</html>
